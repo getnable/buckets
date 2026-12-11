@@ -260,8 +260,8 @@ const DAYNO=Math.max(1,Math.round((new Date(now.getFullYear(),now.getMonth(),now
 const SEED=hash(DAY);
 const TODAY=shuffle(POOL,rng(SEED)).slice(0,5);
 let save={day:DAY,res:[]};
-try{const s=JSON.parse(localStorage.getItem('buckets-v4'));if(s&&s.day===DAY&&Array.isArray(s.res))save=s}catch(e){}
-const persist=()=>{try{localStorage.setItem('buckets-v4',JSON.stringify(save))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('buckets-v5'));if(s&&s.day===DAY&&Array.isArray(s.res))save=s}catch(e){}
+const persist=()=>{try{localStorage.setItem('buckets-v5',JSON.stringify(save))}catch(e){}};
 $('#day').textContent=`Daily #${DAYNO} · ${now.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}`;
 
 // ---------- audio ----------

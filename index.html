@@ -117,6 +117,7 @@ kbd{font:600 11px Barlow;border:1px solid currentColor;border-radius:4px;padding
   .odd span{color:var(--mut)}.odd em{grid-column:2;font-style:normal;font-size:11px;color:var(--gold);font-weight:700}.odd em.you{color:#57d39b}
   .odd i{font-style:normal;font:700 16px "Barlow Condensed";text-align:right;grid-row:1}.odd i:nth-of-type(1){grid-column:3}.odd i:nth-of-type(2){grid-column:4}.odd i small{display:block;font:400 10px Barlow;color:var(--mut)}
   .odd.best{background:rgba(255,209,102,.06)}
+  .pz{border-top:1px solid var(--line);padding:9px 0}.pz summary{display:grid;grid-template-columns:52px 1fr 40px 38px;gap:8px;align-items:center;cursor:pointer;list-style:none}.pz summary::-webkit-details-marker{display:none}.pz summary span{font-size:14px}.pz .cv{color:var(--mut);font-size:13px}.pz summary b{font:800 20px 'Barlow Condensed';text-align:right}.pz summary em{font-style:normal;font-size:13px;color:var(--mut);text-align:right}.pz .headline{margin-top:10px}.pz p{font-size:14px}.b.wr{width:100%;min-height:46px;margin-top:8px;font-size:17px}
   .stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat div{background:rgba(243,234,216,.05);border-radius:10px;padding:9px}.stat b{display:block;font:800 24px "Barlow Condensed"}.stat span{font-size:12.5px;color:var(--mut)}
   </style>
   <aside class="side" id="side"></aside>
@@ -170,7 +171,7 @@ kbd{font:600 11px Barlow;border:1px solid currentColor;border-radius:4px;padding
     <ol>
       <li><span><b>Look at the defense.</b> Find their big and how they line up before you start. The play is already called and every route is drawn.</span></li>
       <li><span><b>Run it.</b> Your guys start their routes. On a computer, press Space.</span></li>
-      <li><span><b>Hit your man.</b> Tap him as he reaches his spot: the white ring on his route lights up when he gets there. The play stops while you pick Bullet for most throws or Lob to drop it over a defender. On a computer, press his number, 1 to 4, then B or L. Press S to shoot it yourself.</span></li>
+      <li><span><b>Hit your man.</b> Tap him as he reaches his spot: his white ring lights up when he gets to his spot and he's open. The play stops while you pick Bullet for most throws or Lob to drop it over a defender. On a computer, press his number, 1 to 4, then B or L. Press S to shoot it yourself.</span></li>
       <li><span><b>Beat the clock.</b> The ring around your PG is the shot clock. A blitz traps you faster.</span></li>
     </ol>
     <button class="gb" id="learnB2">Learn the reads in 3 guided possessions</button>
@@ -450,7 +451,7 @@ function evalFloor(){
 
 // ================= state =================
 let screenT=-1,screener=-1,phase='idle',P=null,setPick=null,prog=0,liveT=0,ending=false,trapT=0,pick=null,hiDef=null,hype=0,netT=-9,BOT=false,lastDrib=0;
-let tutPaused=false;
+let tutPaused=false,replayIdx=null;
 let idx=save.res.length,mode='daily',tut=0,tape=false,hintUsed=false,throwInfo=null,lastRes=null,PAR=null,ORDER=[],relT=0,pausedFor=null;
 const RT={
  highPnR:{r:['Off the screen','Corner','Corner','Lift','Roll'],o:[4,3,1,2]},
@@ -522,7 +523,7 @@ function drawRoutes(){
  ctx.globalAlpha=1;
  // spot rings: where each man is most open (Dimes' break ring); lights up when he gets there
  if(ending&&phase!=='result')return;
- for(let i=1;i<5;i++){const pk=PAR.per[i];if(!pk)continue;const lit=phase==='live'&&Math.abs(liveT-pk.t)<.45;
+ for(let i=1;i<5;i++){const pk=PAR.per[i];if(!pk)continue;const lit=phase==='live'&&Math.abs(liveT-pk.t)<.45&&EV[i]&&EV[i].ep>=1;
   floorEllipse(pk.x,pk.z,1.25,lit?'#ffffff':'rgba(255,255,255,.55)',lit?4:2,null,lit?'rgba(255,255,255,.28)':null)}
 }
 function drawThrowLine(){
@@ -530,7 +531,7 @@ function drawThrowLine(){
  if(bad&&e.blk>=0){ring(def[e.blk],'#ff5a4f',1.7);const d=def[e.blk],p=pj(d.position.x,9.2*PS,d.position.z);if(p)chip(p[0],p[1],'In the way','#ff5a4f','#fff',14)}
 }
 function drawReveal(){
- if(phase!=='result'&&!(tape&&ending)||!P)return;
+ if(!P||!((phase==='result'&&mode==='tut')||(tape&&ending)))return;
  const lab=(x,z,t,col)=>{floorEllipse(x,z,3.2,col,2.5,[8,6],col.replace(')',',.12)').replace('rgb','rgba'));const p=pj(x,.1,z+3.6);if(p)chip(p[0],p[1],t,'rgba(10,18,14,.85)',col,13)};
  const red='rgb(255,140,120)',S=P.def;
  if(S==='zone')[[-6,20],[6,20],[-13,8],[13,8],[0,6]].forEach(q=>lab(q[0],q[1],'Zone',red));
@@ -564,14 +565,14 @@ let lastChips='';
 function chips(){if(!P)return;const[q,c,us,them]=P.sit,n=mode==='tut'?`${tut+1}/3`:`${idx+1}/5`,sc=us===them?'Tied':us>them?`Up ${us-them}`:`Down ${them-us}`,s=scLeft();
  const k=`${n}${q}${c}${sc}${s}${phase}${ending}${tape}`;if(k===lastChips)return;lastChips=k;
  chipsL.innerHTML=`<span>${n}</span><span>${q} ${c}</span><span class="hi">${sc}</span><span class="${phase==='live'&&!ending&&s<=3?'red':''}">:${String(s).padStart(2,'0')}</span>`;
- chipR.textContent=tape?'Teach tape':phase==='read'?CUE[P.def]:phase==='live'&&!ending?(pick?'Paused':'Live'):phase==='live'?"Ball's out":phase==='result'?SCHEME[P.def]:'';
+ chipR.textContent=tape?'Teach tape':phase==='read'?CUE[P.def]:phase==='live'&&!ending?(pick?'Paused':'Live'):phase==='live'?"Ball's out":phase==='result'?(mode==='tut'?SCHEME[P.def]:'Final'):'';
 }
 function popMsg(t,sub){if(BOT)return;pop.innerHTML=`<b>${t}</b>${sub?`<span>${sub}</span>`:''}`;pop.hidden=false;pop.classList.remove('on');void pop.offsetWidth;pop.classList.add('on')}
 function coach(title,text,act){if(BOT)return;if(!title){coachEl.hidden=true;return}coachEl.hidden=false;coachEl.innerHTML=`<p class="ck">Lesson ${tut+1} of 3 · ${SCHEME[P.def]}</p><h4>${title}</h4><p>${text}</p>${act?`<p class="act">${act}</p>`:''}`}
 const kb=k=>`<kbd>${k}</kbd>`;
 function barPre(){bar.innerHTML=`<button class="b hint${hintUsed?' used':''}" id="hintB"${hintUsed||mode==='tut'?' disabled':''}>Hint <small>−50</small>${kb('H')}</button><button class="b go" id="goB">Run it ${kb('Space')}</button>`;$('#hintB').onclick=useHint;$('#goB').onclick=runIt;instr.textContent=mode==='tut'?'':'Find the big, then run it. Once it\'s live: tap a man, then Bullet or Lob.'}
 function barLive(){bar.innerHTML=ORDER.map(i=>`<button class="b rcv" data-i="${i}" style="--c:${PCOL[i]}"><b>${ROLE[i]}${kb(numOf(i))}</b><small>${RT[setPick.k].r[i]}</small></button>`).join('')+`<button class="b rcv shoot" data-i="0"><b>Shoot${kb('S')}</b><small>PG pulls up</small></button>`;
- bar.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>choose(off[+b.dataset.i]));instr.textContent='Tap a man as he hits his ring. The play stops: Bullet or Lob.'}
+ bar.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>choose(off[+b.dataset.i]));instr.textContent='Tap a man when his ring lights up: he is open. The play stops: Bullet or Lob.'}
 function barPick(o){evalFloor();const bad=EV[o.i]&&EV[o.i].lane<1.4;bar.innerHTML=`<div class="b tag" style="--c:${PCOL[o.i]}"><b>${ROLE[o.i]}</b><small>Paused</small></div><button class="b blt${bad?'':' rec'}" id="bB">→ Bullet${kb('B')}<small>Fast and flat</small></button><button class="b lob${bad?' rec':''}" id="lB">↷ Lob${kb('L')}<small>${bad?'Over the man in the way':'Air under it'}</small></button>`;
  $('#bB').onclick=()=>throwPass('bullet');$('#lB').onclick=()=>throwPass('lob');instr.textContent='Bullet for most throws. Lob to drop it over a defender in the way.'}
 function barOut(){bar.querySelectorAll('button').forEach(b=>b.disabled=true);bar.classList.add('dim')}
@@ -643,7 +644,7 @@ function turnover(msg,d,head){if(ending)return;ending=true;pick=null;timeScale=1
 function shoot(o){
  if(ending||phase!=='live')return;ending=true;if(!BOT)barOut();Object.assign(o.userData,{frozen:true,mv:null});o.userData.jumpT=clock+.05;
  after(.12,()=>{
-  const nd=nearestDef(o),q=shotQ(o,nd),make=rng(SEED+idx*131+7+(mode==='tut'?tut*7:0))()<q.p||(mode==='tut'&&q.p>.3),dist=rimD(o),dur=.6+dist*.02,h=dist<7?3:5+dist*.15;
+  const nd=nearestDef(o),q=shotQ(o,nd),pm=q.p<.25?q.p*1.2:Math.min(.95,q.p*1.7),make=rng(SEED+idx*131+o.i*17+Math.round(liveT*2)+(mode==='tut'?tut*7:0))()<pm||(mode==='tut'&&q.p>.3),dist=rimD(o),dur=.6+dist*.02,h=dist<7?3:5+dist*.15;
   relT=liveT;ball.position.y=Math.max(ball.position.y,7.5);
   fly(()=>make?{x:0,y:10.15,z:5.25}:{x:o.position.x*.03,y:10.2,z:6.05},dur,h,()=>{
    if(make){sfx.swish();netT=clock;fly(()=>({x:0,y:.5,z:5.4}),.4,0,()=>{hype=1;sfx.roar();ball.userData={mode:'free'};after(.7,()=>endPossession({kind:'shot',q,make,o,d:nd.d}))})}
@@ -676,11 +677,11 @@ function grade(o){
 }
 function bestLine(){const b=PAR&&PAR.best;if(!b)return'';return b.i===0?`PG pull-up, ${b.kind}`:`${ROLE[b.i]}'s ${RT[setPick.k].r[b.i].toLowerCase()}, ${b.how}, on his spot`}
 function endPossession(o){
- if(tape){tape=false;phase='result';lastChips='';chips();barResult();if(lastRes)side.innerHTML=lastRes;return}
+ if(tape){tape=false;if(replayIdx!=null){replayIdx=null;idx=5;after(1.6,summary);return}phase='result';lastChips='';chips();barResult();if(lastRes)side.innerHTML=lastRes;return}
  phase='result';pick=null;const g=grade(o),total=g.read+g.timing+g.ball+g.clock+g.bucket;
  const label=total>=200?'Perfect':total>=160?'Great':total>=110?'Good':total>=60?'Okay':'Rough';
  const head=o.kind==='to'?'Picked off.':o.kind==='sc'?'Shot clock violation.':total>=200?'Perfect. That\'s exactly the read.':throwInfo&&PAR&&PAR.best&&throwInfo.i===PAR.best.i?'Right read.':'There was a better read.';
- if(mode==='daily'){save.res[idx]={pts:total,make:o.kind==='shot'&&o.make,val:o.kind==='shot'&&o.make?o.q.val:0,turn:o.kind!=='shot'};if(!BOT){save.played=1;persist()}}
+ const rec={pts:total,make:o.kind==='shot'&&o.make,val:o.kind==='shot'&&o.make?o.q.val:0,turn:o.kind!=='shot'};if(mode==='daily'){save.res[idx]=rec}
  pips();lastChips='';chips();
  if(BOT)return;
  popMsg(o.kind==='shot'&&o.make&&total>=160?'Big play':o.kind==='shot'&&o.make?'Bucket':o.kind==='shot'?'No good':o.head,`${label}! +${total}`);
@@ -691,6 +692,10 @@ function endPossession(o){
  <div class="perfect"><small>${total>=200?'That\'s the perfect 200':'The perfect 200'}</small><b>${bestLine()}</b></div>
  <details open><summary>Why? <small>the coach's breakdown</small></summary><p>${o.kind==='to'?o.msg+' ':''}${SCHEME[P.def]}: ${COVLINE[P.def]} ${setPick.why}</p><p class="muted">Reads: ${ORDER.map(i=>`${numOf(i)} ${ROLE[i]} ${PAR.per[i]&&PAR.per[i].ep>=1.1?'open':'covered'}`).join(', ')}.</p></details>
  <details><summary>Every throw <small>the odds for each man</small></summary>${odds}</details>`;
+ if(mode==='daily'){save.res[idx].d=`<p class="headline">${head}</p><div class="bars">${rows.map(r=>`<div class="br"><span>${r[0]}</span><div class="track"><i style="width:${r[1]/r[2]*100}%"></i></div><b>${r[1]}<small>/${r[2]}</small></b><em>${r[3]}</em></div>`).join('')}</div><div class="perfect"><small>The perfect 200</small><b>${bestLine()}</b></div><p>${o.kind==='to'?o.msg+' ':''}<b>${SCHEME[P.def]}.</b> ${COVLINE[P.def]} ${setPick.why}</p><p class="muted">Reads: ${ORDER.map(i=>`${numOf(i)} ${ROLE[i]} ${PAR.per[i]&&PAR.per[i].ep>=1.1?'open':'covered'}`).join(', ')}.</p>`;save.res[idx].cov=SCHEME[P.def];if(!BOT){save.played=1;persist()}
+  const out=o.kind==='shot'?(o.make?`Bucket. +${o.q.val}`:'No good.'):o.head+'.';
+  side.innerHTML=`<p class="badge" style="background:${total>=160?'#ffd166':total>=110?'#57d39b':'#ff8a7a'}">${label}</p><div class="tot">+${total}<small>/ 200</small></div><p class="headline">${out}</p><p class="muted">The full read for every possession comes at the end of your day.</p>`;
+  bar.classList.remove('dim');bar.innerHTML=`<button class="b go" id="nextB">${idx>=4?'See your day':'Next possession'} ${kb('Space')}</button>`;$('#nextB').onclick=next;instr.textContent='';coach();return}
  side.innerHTML=lastRes;barResult();coach();
 }
 function teachTape(){
@@ -702,6 +707,11 @@ function tapeChecks(){
  if(!tape||phase!=='live'||ending||!holderIsOff()||!PAR.best)return;const b=PAR.best;
  if(liveT>=b.t-.02){if(b.i===0)shoot(off[0]);else{pick={o:off[b.i]};timeScale=1;throwPass(b.how)}}
 }
+function replay(i){
+ if(phase==='live')return;replayIdx=i;idx=i;mode='daily';setup(TODAY[i]);tape=true;pop.hidden=true;lastChips='';chips();
+ if(BOT)return;bar.innerHTML='';instr.textContent=`Watch the read: possession ${i+1}.`;try{courtEl.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
+ after(.6,()=>{phase='live';liveT=0;prog=0;sfx.whistle()});
+}
 function next(){
  if(phase!=='result')return;
  if(mode==='tut'){if(tut>=2){mode='daily';try{localStorage.setItem('buckets-tut','1')}catch(e){}idx>=5?summary():startPossession();return}tut++;startPossession();return}
@@ -712,7 +722,8 @@ function summary(){
  phase='done';P=null;pips();coach();pop.hidden=true;chipsL.innerHTML='';chipR.textContent='';
  const tot=save.res.reduce((a,r)=>a+r.pts,0),pts=save.res.reduce((a,r)=>a+r.val,0),mk=save.res.filter(r=>r.make).length;
  const coin=tot>=850?'Floor general':tot>=650?'Starter':tot>=450?'Rotation player':'Back to the G League';
- side.innerHTML=`<p class="badge" style="background:#ffd166">Daily No. ${DAYNO}</p><div class="tot">${tot}<small>/ 1000</small></div><p class="headline">${coin}</p><div class="stat"><div><b>${pts}</b><span>Points</span></div><div><b>${mk}/5</b><span>Buckets</span></div><div><b>${save.res.filter(r=>r.pts>=180).length}</b><span>Dimes</span></div></div><div class="bars">${save.res.map((r,i)=>`<div class="br"><span>No. ${i+1}</span><div class="track"><i style="width:${r.pts/2}%"></i></div><b>${r.pts}</b></div>`).join('')}</div><p class="muted" id="cd"></p>`;
+ side.innerHTML=`<p class="badge" style="background:#ffd166">Daily No. ${DAYNO}</p><div class="tot">${tot}<small>/ 1000</small></div><p class="headline">${coin}</p><div class="stat"><div><b>${pts}</b><span>Points</span></div><div><b>${mk}/5</b><span>Buckets</span></div><div><b>${save.res.filter(r=>r.pts>=180).length}</b><span>Dimes</span></div></div><p class="lbl">Your reads</p>${save.res.map((r,i)=>`<details class="pz"><summary><span>No. ${i+1}</span><span class="cv">${r.cov||''}</span><b style="color:${r.pts>=160?'#ffd166':r.pts>=110?'#57d39b':'#ff8a7a'}">${r.pts}</b><em>${r.make?'+'+r.val:r.turn?'TO':'miss'}</em></summary>${r.d||''}<button class="b wr" data-rp="${i}">Watch the read</button></details>`).join('')}<p class="muted" id="cd"></p>`;
+ side.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>replay(+b.dataset.rp));
  bar.innerHTML=`<button class="b go" id="shareB">Copy result</button>`;instr.textContent='';
  $('#shareB').onclick=()=>{const sq=save.res.map(r=>r.pts>=160?'🟩':r.pts>=100?'🟨':'🟥').join(''),t=`Buckets No. ${DAYNO} · ${tot}/1000\n${sq}\n${pts} pts · ${coin}\ngetnable.github.io/buckets`;const done=()=>{$('#shareB').textContent='Copied. Send it to the group chat.'};try{navigator.clipboard.writeText(t).then(done,()=>fb(t,done))}catch(e){fb(t,done)}};
  const tk=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),s=Math.max(0,Math.floor((m-n)/1000));const e=$('#cd');if(e)e.textContent=`New possessions in ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m.`};tk();clearInterval(cd);cd=setInterval(tk,30000);
